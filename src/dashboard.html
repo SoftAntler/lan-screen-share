@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LAN Screen Share</title>
+  <style>
+    :root {
+      --bg: #0f1218;
+      --sidebar: #131720;
+      --surface: #181d27;
+      --surface-alt: #1f2633;
+      --border: #2a3345;
+      --text: #eef2f8;
+      --muted: #8e9aae;
+      --accent: #38bdf8;
+      --accent-strong: #0ea5e9;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.15);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      font-size: 13.5px;
+      overflow: hidden;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 248px 1fr;
+      height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 15px 14px 12px;
+      gap: 11px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 4px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #1b2434, #0c1018);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .cast-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cast-card.live {
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+    }
+
+    .status-pill.live {
+      color: var(--green);
+    }
+
+    .status-pill.paused {
+      color: var(--amber);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.live .dot {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .status-pill.paused .dot {
+      background: var(--amber);
+    }
+
+    .big-btn {
+      width: 100%;
+      height: 38px;
+      border-radius: 10px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      transition: filter 0.15s, transform 0.08s;
+    }
+
+    .big-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .big-btn:active {
+      transform: scale(0.99);
+    }
+
+    .big-btn.stop {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+    }
+
+    .sub-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .sub-btn {
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+
+    .sub-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .sub-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .sub-btn.active {
+      background: var(--amber-soft);
+      border-color: var(--amber);
+      color: #fcd34d;
+    }
+
+    .qr-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      text-align: center;
+    }
+
+    .qr-frame {
+      width: 158px;
+      height: 158px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+      padding: 4px;
+      display: grid;
+      place-items: center;
+    }
+
+    .qr-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .qr-caption {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: auto;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      height: 35px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
+    .nav-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.25);
+      color: var(--accent);
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .lang-btn.active {
+      background: var(--accent-strong);
+      color: #ffffff;
+    }
+
+    .tray-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tray-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .topbar {
+      height: 52px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .view-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .telemetry-pills {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 99px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      color: var(--muted);
+    }
+
+    .stat-pill strong {
+      color: var(--accent);
+    }
+
+    .stat-pill.engine {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.1);
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .toast-bar {
+      margin: 10px 20px 0;
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--text);
+      font-size: 12.5px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .toast-bar.show {
+      display: flex;
+    }
+
+    .error-bar {
+      margin: 10px 20px 0;
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: var(--red-soft);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 12.5px;
+      display: none;
+    }
+
+    .error-bar.show {
+      display: block;
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .content::-webkit-scrollbar {
+      width: 7px;
+    }
+
+    .content::-webkit-scrollbar-thumb {
+      background: #2b3446;
+      border-radius: 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px 14px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .urls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .url-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .url-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .url-val {
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 12px;
+      color: var(--accent);
+      user-select: text;
+      word-break: break-all;
+    }
+
+    .btn-pair {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .mini-btn.primary {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+      color: #ffffff;
+    }
+
+    .mini-btn.danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      background: var(--red-soft);
+    }
+
+    .mini-btn.danger:hover {
+      border-color: var(--red);
+      color: #ffffff;
+      background: var(--red);
+    }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 12px;
+    }
+
+    .preview-stage {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #07090e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .preview-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .preview-placeholder {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .preview-badge {
+      position: absolute;
+      top: 9px;
+      left: 9px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(11, 14, 20, 0.85);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: var(--green);
+    }
+
+    .preview-badge.paused {
+      border-color: rgba(245, 158, 11, 0.6);
+      color: #fcd34d;
+    }
+
+    .ctrl-group {
+      margin-bottom: 8px;
+    }
+
+    .ctrl-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .ctrl-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .chip {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      color: var(--text);
+    }
+
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .src-seg {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .src-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .src-btn.active {
+      background: var(--accent-strong);
+      color: #ffffff;
+    }
+
+    .win-select {
+      width: 100%;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .win-select:focus {
+      border-color: var(--accent);
+    }
+
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(44, 51, 66, 0.55);
+    }
+
+    .toggle-tile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+
+    .toggle-tile-lbl {
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(44, 51, 66, 0.55);
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .setting-row:first-child {
+      padding-top: 0;
+    }
+
+    .setting-label {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .setting-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .switch {
+      width: 36px;
+      height: 20px;
+      border-radius: 99px;
+      background: var(--border);
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .switch.on {
+      background: var(--accent-strong);
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.15s;
+    }
+
+    .switch.on::after {
+      transform: translateX(16px);
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th {
+      text-align: left;
+      padding: 8px 14px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--sidebar);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 7px 14px;
+      border-bottom: 1px solid rgba(44, 51, 66, 0.55);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .mode-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .blocked-bar {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      background: rgba(239, 68, 68, 0.06);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #fca5a5;
+    }
+
+    .blocked-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: var(--text);
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+    }
+
+    .blocked-chip button {
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .fw-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .fw-badge.ok {
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .fw-badge.miss {
+      background: var(--amber-soft);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .text-input {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      outline: none;
+      width: 130px;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+    }
+
+    .pin-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--amber-soft);
+      color: #fcd34d;
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .empty-state {
+      padding: 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="4" width="18" height="12" rx="2.2" stroke="#38bdf8" stroke-width="2"/>
+            <line x1="9" y1="20" x2="15" y2="20" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+            <line x1="12" y1="16" x2="12" y2="20" stroke="#38bdf8" stroke-width="2"/>
+            <path d="M5 13a4 4 0 0 1 4 4" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M5 10a7 7 0 0 1 7 7" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="19" cy="5.5" r="1.8" fill="#10b981"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">LAN Screen Share</div>
+          <div class="brand-sub">SoftAntler</div>
+        </div>
+      </div>
+
+      <div class="cast-card" id="cast-card">
+        <div class="status-line">
+          <span class="status-pill" id="status-pill"><i class="dot"></i><span id="status-text"></span></span>
+          <span id="pin-side-badge"></span>
+        </div>
+        <button class="big-btn" id="btn-stream" type="button"></button>
+        <div class="sub-btn-row">
+          <button class="sub-btn" id="btn-pause" type="button"></button>
+          <button class="sub-btn" id="btn-blank" type="button"></button>
+        </div>
+      </div>
+
+      <div class="qr-card">
+        <div class="qr-frame" id="qr-frame"></div>
+        <div class="qr-caption" id="qr-caption"></div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-view="stream" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span id="nav-stream"></span>
+        </button>
+        <button class="nav-btn" data-view="settings" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span id="nav-settings"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="lang-toggle">
+          <button class="lang-btn" id="lang-pl" type="button">PL</button>
+          <button class="lang-btn" id="lang-en" type="button">EN</button>
+        </div>
+        <button class="tray-btn" id="btn-tray" type="button">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+          <span id="lbl-tray"></span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 class="view-title" id="view-title"></h1>
+        <div class="telemetry-pills" id="telemetry-pills"></div>
+      </header>
+
+      <div class="error-bar" id="error-bar"></div>
+      <div class="toast-bar" id="toast-bar">
+        <span id="toast-text"></span>
+        <button class="mini-btn" id="btn-dismiss-toast" type="button">×</button>
+      </div>
+
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+
+  <script>
+    const I18N = {
+      pl: {
+        navStream: "Udostępnianie",
+        navSettings: "Ustawienia i PIN",
+        tray: "Zasobnik",
+        statusReady: "Gotowy",
+        statusLive: "Nadawanie LIVE",
+        statusPaused: "Zamrożony (Pauza)",
+        statusBlanked: "Ekran ukryty",
+        startBtn: "Rozpocznij udostępnianie",
+        stopBtn: "Zatrzymaj udostępnianie",
+        pauseBtn: "Zamroź",
+        resumeBtn: "Wznów",
+        blankBtn: "Ukryj ekran",
+        unblankBtn: "Pokaż ekran",
+        qrCaption: "Zeskanuj telefonem lub tabletem w tej samej sieci Wi-Fi / LAN.",
+        urlsTitle: "Adresy podglądu w sieci LAN",
+        webUrlLbl: "Przeglądarka / Telefon / Laptop",
+        tvUrlLbl: "Tryb Smart TV (starsze przeglądarki)",
+        copyBtn: "Kopiuj",
+        openBtn: "Otwórz",
+        previewTitle: "Podgląd na żywo",
+        previewOff: "Kliknij „Rozpocznij udostępnianie”, aby uruchomić strumień LAN.",
+        controlsTitle: "Parametry strumienia",
+        sourceLbl: "Źródło obrazu",
+        srcMonitor: "Ekran",
+        srcWindow: "Okno",
+        noWindows: "Brak otwartych okien do przechwycenia",
+        refreshBtn: "Odśwież",
+        resLbl: "Rozdzielczość wyjściowa",
+        fpsLbl: "Docelowe klatki (FPS)",
+        qualLbl: "Jakość obrazu JPEG",
+        qualFast: "50% (TV)",
+        qualBal: "72% (Auto)",
+        qualHigh: "85% (Ostra)",
+        cursorLbl: "Kursor myszy",
+        audioLbl: "Dźwięk PC",
+        viewersTitle: "Połączeni widzowie",
+        colIp: "Adres IP",
+        colMode: "Tryb",
+        colSince: "Połączono",
+        colAction: "Kontrola",
+        kickBtn: "Rozłącz",
+        blockBtn: "Zablokuj",
+        blockedLbl: "Zablokowane IP:",
+        unblockBtn: "Odblokuj",
+        noViewers: "Brak aktywnych widzów — otwórz adres powyżej na telefonie, laptopie lub TV.",
+        viewersCount: "widz.",
+        secTitle: "Ochrona kodem PIN i powiadomienia",
+        pinEnable: "Wymagaj kodu PIN przy połączeniu",
+        pinEnableDesc: "Oglądający musi wpisać PIN (kod QR automatycznie dołącza PIN).",
+        pinCodeLbl: "Kod PIN (4–8 znaków)",
+        randomBtn: "Losuj",
+        saveBtn: "Zapisz",
+        notifyLbl: "Powiadomienie przy nowym widzu",
+        notifyDesc: "Wyświetla powiadomienie Windows z zasobnika, gdy nowe urządzenie dołączy do streamu.",
+        netTitle: "Sieć, Zapora Windows i system",
+        portLbl: "Port serwera HTTP LAN",
+        portDesc: "Domyślnie 8088. Zmiana portu automatycznie zaktualizuje link i QR.",
+        fwLbl: "Wyjątek w Zaporze Windows",
+        fwDesc: "Odblokowuje ruch przychodzący TCP dla wybranego portu w sieci prywatnej.",
+        fwActive: "Aktywna",
+        fwMissing: "Brak reguły",
+        fwAddBtn: "Dodaj regułę (UAC)",
+        fwDelBtn: "Usuń",
+        autoStreamLbl: "Automatycznie rozpocznij stream przy starcie",
+        autoStreamDesc: "Natychmiast włącza udostępnianie po uruchomieniu programu.",
+        autostartLbl: "Uruchamiaj z Windows (w zasobniku)",
+        autostartDesc: "Startuje cicho w tle razem z systemem.",
+        closeTrayLbl: "Zamykanie minimalizuje do zasobnika",
+        closeTrayDesc: "Krzyżyk ukrywa okno, a stream działa nieprzerwanie w tle."
+      },
+      en: {
+        navStream: "Screen Share",
+        navSettings: "Settings & PIN",
+        tray: "Tray",
+        statusReady: "Ready",
+        statusLive: "Broadcasting LIVE",
+        statusPaused: "Frozen (Paused)",
+        statusBlanked: "Screen Blanked",
+        startBtn: "Start Sharing",
+        stopBtn: "Stop Sharing",
+        pauseBtn: "Freeze",
+        resumeBtn: "Resume",
+        blankBtn: "Blank Screen",
+        unblankBtn: "Show Screen",
+        qrCaption: "Scan with your phone or tablet on the same Wi-Fi / LAN network.",
+        urlsTitle: "LAN Viewer Links",
+        webUrlLbl: "Browser / Phone / Laptop",
+        tvUrlLbl: "Smart TV Mode (legacy browsers)",
+        copyBtn: "Copy",
+        openBtn: "Open",
+        previewTitle: "Live Preview",
+        previewOff: "Click \"Start Sharing\" to launch the LAN stream.",
+        controlsTitle: "Stream Controls",
+        sourceLbl: "Capture Source",
+        srcMonitor: "Display",
+        srcWindow: "Window",
+        noWindows: "No open windows available",
+        refreshBtn: "Refresh",
+        resLbl: "Output Resolution",
+        fpsLbl: "Target Frame Rate (FPS)",
+        qualLbl: "JPEG Image Quality",
+        qualFast: "50% (TV)",
+        qualBal: "72% (Auto)",
+        qualHigh: "85% (Sharp)",
+        cursorLbl: "Mouse Cursor",
+        audioLbl: "System Audio",
+        viewersTitle: "Connected Viewers",
+        colIp: "IP Address",
+        colMode: "Mode",
+        colSince: "Connected",
+        colAction: "Control",
+        kickBtn: "Disconnect",
+        blockBtn: "Block IP",
+        blockedLbl: "Blocked IPs:",
+        unblockBtn: "Unblock",
+        noViewers: "No active viewers — open the URL above on a phone, laptop, or Smart TV.",
+        viewersCount: "viewers",
+        secTitle: "PIN Protection & Alerts",
+        pinEnable: "Require PIN code to view stream",
+        pinEnableDesc: "Viewers must enter the PIN (the QR code auto-includes it).",
+        pinCodeLbl: "PIN Code (4–8 chars)",
+        randomBtn: "Random",
+        saveBtn: "Save",
+        notifyLbl: "Notify on new viewer",
+        notifyDesc: "Shows a Windows tray notification whenever a new LAN device joins.",
+        netTitle: "Network, Windows Firewall & System",
+        portLbl: "LAN HTTP Server Port",
+        portDesc: "Default 8088. Changing the port updates the URL and QR code immediately.",
+        fwLbl: "Windows Firewall Rule",
+        fwDesc: "Allows incoming TCP connections on your port across private LAN networks.",
+        fwActive: "Active",
+        fwMissing: "Not added",
+        fwAddBtn: "Allow Port (UAC)",
+        fwDelBtn: "Remove",
+        autoStreamLbl: "Auto-start sharing on launch",
+        autoStreamDesc: "Starts broadcasting immediately when the app opens.",
+        autostartLbl: "Launch with Windows (minimized)",
+        autostartDesc: "Starts quietly in the System Tray on sign-in.",
+        closeTrayLbl: "Minimize to tray on close",
+        closeTrayDesc: "Closing the window keeps the stream running in the background."
+      }
+    };
+
+    let snapshot = null;
+    let currentView = "stream";
+    let settingsDraftInit = false;
+
+    function t() {
+      return I18N[(snapshot && snapshot.lang) || "pl"] || I18N.en;
+    }
+
+    function send(payload) {
+      if (window.ipc && window.ipc.postMessage) {
+        window.ipc.postMessage(JSON.stringify(payload));
+      }
+    }
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function updateChrome() {
+      if (!snapshot) return;
+      const tr = t();
+      document.documentElement.lang = snapshot.lang;
+
+      document.getElementById("nav-stream").textContent = tr.navStream;
+      document.getElementById("nav-settings").textContent = tr.navSettings;
+      document.getElementById("lbl-tray").textContent = tr.tray;
+      document.getElementById("qr-caption").textContent = tr.qrCaption;
+      document.getElementById("qr-frame").innerHTML = snapshot.qrSvg || "";
+
+      const card = document.getElementById("cast-card");
+      card.classList.toggle("live", !!snapshot.streaming);
+      const pill = document.getElementById("status-pill");
+      pill.classList.toggle("live", snapshot.streaming && !snapshot.paused && !snapshot.blanked);
+      pill.classList.toggle("paused", snapshot.streaming && (snapshot.paused || snapshot.blanked));
+
+      const stText = !snapshot.streaming
+        ? tr.statusReady
+        : (snapshot.blanked ? tr.statusBlanked : (snapshot.paused ? tr.statusPaused : tr.statusLive));
+      document.getElementById("status-text").textContent = stText;
+
+      document.getElementById("pin-side-badge").innerHTML = snapshot.settings.pin_enabled
+        ? '<span class="pin-badge">PIN ' + esc(snapshot.settings.pin_code) + '</span>'
+        : "";
+
+      const streamBtn = document.getElementById("btn-stream");
+      streamBtn.textContent = snapshot.streaming ? tr.stopBtn : tr.startBtn;
+      streamBtn.classList.toggle("stop", !!snapshot.streaming);
+
+      const pauseBtn = document.getElementById("btn-pause");
+      pauseBtn.textContent = snapshot.paused ? tr.resumeBtn : tr.pauseBtn;
+      pauseBtn.disabled = !snapshot.streaming;
+      pauseBtn.classList.toggle("active", !!snapshot.paused);
+
+      const blankBtn = document.getElementById("btn-blank");
+      blankBtn.textContent = snapshot.blanked ? tr.unblankBtn : tr.blankBtn;
+      blankBtn.disabled = !snapshot.streaming;
+      blankBtn.classList.toggle("active", !!snapshot.blanked);
+
+      document.getElementById("lang-pl").classList.toggle("active", snapshot.lang === "pl");
+      document.getElementById("lang-en").classList.toggle("active", snapshot.lang === "en");
+
+      document.getElementById("view-title").textContent = currentView === "stream" ? tr.navStream : tr.navSettings;
+
+      const pillsEl = document.getElementById("telemetry-pills");
+      if (snapshot.streaming) {
+        pillsEl.innerHTML =
+          '<span class="stat-pill engine">' + esc(snapshot.captureEngine || "DXGI") + '</span>' +
+          '<span class="stat-pill"><strong>' + (snapshot.outWidth || 0) + '×' + (snapshot.outHeight || 0) + '</strong></span>' +
+          '<span class="stat-pill"><strong>' + snapshot.actualFps.toFixed(0) + '</strong> FPS</span>' +
+          '<span class="stat-pill"><strong>' + snapshot.frameKb.toFixed(0) + '</strong> KB</span>' +
+          '<span class="stat-pill"><strong>' + snapshot.bitrateMbps.toFixed(1) + '</strong> Mbps</span>' +
+          '<span class="stat-pill"><strong>' + (snapshot.viewers || []).length + '</strong> ' + esc(tr.viewersCount) + '</span>';
+      } else {
+        pillsEl.innerHTML = '<span class="stat-pill">' + esc(snapshot.hostName) + ' • ' + esc(snapshot.localIp) + '</span>';
+      }
+
+      const errBar = document.getElementById("error-bar");
+      if (snapshot.serverError) {
+        errBar.classList.add("show");
+        errBar.textContent = snapshot.serverError;
+      } else {
+        errBar.classList.remove("show");
+      }
+
+      const toastBar = document.getElementById("toast-bar");
+      if (snapshot.toast) {
+        toastBar.classList.add("show");
+        document.getElementById("toast-text").textContent = snapshot.toast;
+      } else {
+        toastBar.classList.remove("show");
+      }
+
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-view") === currentView);
+      });
+    }
+
+    function renderStreamView(container) {
+      const tr = t();
+      const cfg = snapshot.settings;
+
+      const previewHtml = snapshot.streaming && snapshot.previewDataUrl
+        ? '<img id="live-preview-img" src="' + snapshot.previewDataUrl + '" alt="Live Preview"/>' +
+          '<span class="preview-badge ' + (snapshot.paused || snapshot.blanked ? "paused" : "") + '">' +
+            esc(snapshot.blanked ? tr.statusBlanked : (snapshot.paused ? tr.statusPaused : "LIVE " + snapshot.actualFps.toFixed(0) + " FPS • " + (snapshot.captureEngine || "DXGI"))) +
+          '</span>'
+        : '<div class="preview-placeholder">' +
+            '<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.6"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>' +
+            '<div>' + esc(tr.previewOff) + '</div>' +
+          '</div>';
+
+      const sourcePickerHtml = cfg.source_kind === "window"
+        ? ((snapshot.windows || []).length
+            ? '<select class="win-select" id="sel-window">' +
+                (snapshot.windows || []).map((w) =>
+                  '<option value="' + w.hwnd + '"' + (snapshot.targetWindowHwnd === w.hwnd ? ' selected' : '') + '>' +
+                    esc('[' + w.processName + '] ' + w.title + ' (' + w.width + '×' + w.height + ')') +
+                  '</option>'
+                ).join("") +
+              '</select>'
+            : '<div style="font-size:11.5px;color:var(--muted);padding:4px 0">' + esc(tr.noWindows) + '</div>')
+        : '<div class="chip-row">' +
+            (snapshot.displays || []).map((d) =>
+              '<button class="chip ' + (cfg.display_id === d.id ? "active" : "") + '" data-disp="' + esc(d.id) + '" type="button">' + esc(d.label) + '</button>'
+            ).join("") +
+          '</div>';
+
+      const resOpts = [
+        { id: "native", label: "Native" },
+        { id: "p1080", label: "1080p" },
+        { id: "p720", label: "720p" },
+        { id: "p540", label: "540p (TV)" }
+      ];
+      const fpsOpts = [10, 15, 20, 30, 60];
+      const qualOpts = [
+        { val: 50, label: tr.qualFast },
+        { val: 72, label: tr.qualBal },
+        { val: 85, label: tr.qualHigh }
+      ];
+
+      const viewerRows = (snapshot.viewers || []).map((v) =>
+        '<tr>' +
+          '<td style="font-family:Consolas,monospace;font-weight:600">' + esc(v.ip) + '</td>' +
+          '<td><span class="mode-pill">' + esc(v.mode) + '</span></td>' +
+          '<td style="font-family:Consolas,monospace;color:var(--muted)">' + esc(v.connectedAt) + '</td>' +
+          '<td style="text-align:right;white-space:nowrap">' +
+            '<button class="mini-btn" data-kick="' + v.id + '" style="margin-right:5px" type="button">' + esc(tr.kickBtn) + '</button>' +
+            '<button class="mini-btn danger" data-block="' + v.id + '" type="button">' + esc(tr.blockBtn) + '</button>' +
+          '</td>' +
+        '</tr>'
+      ).join("");
+
+      const blockedHtml = (snapshot.blockedIps || []).length
+        ? '<div class="blocked-bar"><span>' + esc(tr.blockedLbl) + '</span>' +
+            snapshot.blockedIps.map((ip) =>
+              '<span class="blocked-chip">' + esc(ip) + '<button data-unblock="' + esc(ip) + '" type="button">' + esc(tr.unblockBtn) + '</button></span>'
+            ).join("") +
+          '</div>'
+        : "";
+
+      container.innerHTML =
+        '<div class="card">' +
+          '<div class="card-title"><span>' + esc(tr.urlsTitle) + '</span></div>' +
+          '<div class="urls-grid">' +
+            '<div class="url-box">' +
+              '<div><div class="url-lbl">' + esc(tr.webUrlLbl) + '</div><div class="url-val">' + esc(snapshot.shareUrl) + '</div></div>' +
+              '<div class="btn-pair">' +
+                '<button class="mini-btn" data-copy="' + esc(snapshot.shareUrl) + '" type="button">' + esc(tr.copyBtn) + '</button>' +
+                '<button class="mini-btn primary" data-open="' + esc(snapshot.shareUrl) + '" type="button">' + esc(tr.openBtn) + '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="url-box">' +
+              '<div><div class="url-lbl">' + esc(tr.tvUrlLbl) + '</div><div class="url-val">' + esc(snapshot.tvUrl) + '</div></div>' +
+              '<div class="btn-pair">' +
+                '<button class="mini-btn" data-copy="' + esc(snapshot.tvUrl) + '" type="button">' + esc(tr.copyBtn) + '</button>' +
+                '<button class="mini-btn" data-open="' + esc(snapshot.tvUrl) + '" type="button">' + esc(tr.openBtn) + '</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="studio-grid">' +
+          '<div class="card">' +
+            '<div class="card-title"><span>' + esc(tr.previewTitle) + '</span></div>' +
+            '<div class="preview-stage">' + previewHtml + '</div>' +
+          '</div>' +
+          '<div class="card">' +
+            '<div class="card-title"><span>' + esc(tr.controlsTitle) + '</span></div>' +
+            '<div class="ctrl-group">' +
+              '<div class="ctrl-lbl">' +
+                '<div class="src-seg">' +
+                  '<button class="src-btn ' + (cfg.source_kind === "monitor" ? "active" : "") + '" data-src="monitor" type="button">' + esc(tr.srcMonitor) + '</button>' +
+                  '<button class="src-btn ' + (cfg.source_kind === "window" ? "active" : "") + '" data-src="window" type="button">' + esc(tr.srcWindow) + '</button>' +
+                '</div>' +
+                '<button class="mini-btn" id="btn-ref-src" style="height:22px;font-size:10.5px" type="button">' + esc(tr.refreshBtn) + '</button>' +
+              '</div>' +
+              sourcePickerHtml +
+            '</div>' +
+            '<div class="ctrl-group">' +
+              '<div class="ctrl-lbl"><span>' + esc(tr.resLbl) + '</span></div>' +
+              '<div class="chip-row">' +
+                resOpts.map((r) =>
+                  '<button class="chip ' + (cfg.resolution === r.id ? "active" : "") + '" data-res="' + r.id + '" type="button">' + esc(r.label) + '</button>'
+                ).join("") +
+              '</div>' +
+            '</div>' +
+            '<div class="ctrl-group">' +
+              '<div class="ctrl-lbl"><span>' + esc(tr.fpsLbl) + '</span></div>' +
+              '<div class="chip-row">' +
+                fpsOpts.map((f) =>
+                  '<button class="chip ' + (cfg.target_fps === f ? "active" : "") + '" data-fps="' + f + '" type="button">' + f + ' FPS</button>'
+                ).join("") +
+              '</div>' +
+            '</div>' +
+            '<div class="ctrl-group">' +
+              '<div class="ctrl-lbl"><span>' + esc(tr.qualLbl) + '</span></div>' +
+              '<div class="chip-row">' +
+                qualOpts.map((q) =>
+                  '<button class="chip ' + (cfg.jpeg_quality === q.val ? "active" : "") + '" data-qual="' + q.val + '" type="button">' + esc(q.label) + '</button>'
+                ).join("") +
+              '</div>' +
+            '</div>' +
+            '<div class="toggle-grid">' +
+              '<div class="toggle-tile">' +
+                '<span class="toggle-tile-lbl">' + esc(tr.cursorLbl) + '</span>' +
+                '<div class="switch ' + (cfg.include_cursor ? "on" : "") + '" id="sw-cursor"></div>' +
+              '</div>' +
+              '<div class="toggle-tile">' +
+                '<span class="toggle-tile-lbl">' + esc(tr.audioLbl) + '</span>' +
+                '<div class="switch ' + (cfg.share_audio ? "on" : "") + '" id="sw-audio"></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="table-wrap">' +
+          '<div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">' +
+            '<span class="card-title" style="margin:0">' + esc(tr.viewersTitle) + '</span>' +
+            '<span style="font-family:Consolas,monospace;font-size:11.5px;color:var(--muted)">' + (snapshot.viewers || []).length + '</span>' +
+          '</div>' +
+          (viewerRows
+            ? '<table><thead><tr><th>' + esc(tr.colIp) + '</th><th>' + esc(tr.colMode) + '</th><th>' + esc(tr.colSince) + '</th><th style="text-align:right">' + esc(tr.colAction) + '</th></tr></thead><tbody>' + viewerRows + '</tbody></table>'
+            : '<div class="empty-state">' + esc(tr.noViewers) + '</div>') +
+          blockedHtml +
+        '</div>';
+
+      container.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "copy_url", url: btn.getAttribute("data-copy") }));
+      });
+      container.querySelectorAll("[data-open]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "open_browser", url: btn.getAttribute("data-open") }));
+      });
+      container.querySelectorAll("[data-src]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "set_source_kind", kind: btn.getAttribute("data-src") }));
+      });
+      document.getElementById("btn-ref-src").addEventListener("click", () => send({ type: "refresh_sources" }));
+      const selWin = document.getElementById("sel-window");
+      if (selWin) {
+        selWin.addEventListener("change", () => send({ type: "set_window", hwnd: Number(selWin.value) }));
+      }
+      container.querySelectorAll("[data-disp]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "set_display", display_id: btn.getAttribute("data-disp") }));
+      });
+      container.querySelectorAll("[data-res]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "set_resolution", resolution: btn.getAttribute("data-res") }));
+      });
+      container.querySelectorAll("[data-fps]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "set_fps", fps: Number(btn.getAttribute("data-fps")) }));
+      });
+      container.querySelectorAll("[data-qual]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "set_quality", quality: Number(btn.getAttribute("data-qual")) }));
+      });
+      document.getElementById("sw-cursor").addEventListener("click", () => send({ type: "set_cursor", enabled: !cfg.include_cursor }));
+      document.getElementById("sw-audio").addEventListener("click", () => send({ type: "set_audio", enabled: !cfg.share_audio }));
+      container.querySelectorAll("[data-kick]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "kick_viewer", id: Number(btn.getAttribute("data-kick")), block: false }));
+      });
+      container.querySelectorAll("[data-block]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "kick_viewer", id: Number(btn.getAttribute("data-block")), block: true }));
+      });
+      container.querySelectorAll("[data-unblock]").forEach((btn) => {
+        btn.addEventListener("click", () => send({ type: "unblock_ip", ip: btn.getAttribute("data-unblock") }));
+      });
+    }
+
+    function renderSettingsView(container) {
+      const tr = t();
+      const cfg = snapshot.settings;
+
+      const fwBadge = snapshot.firewallOk
+        ? '<span class="fw-badge ok">' + esc(tr.fwActive) + ' :' + cfg.port + '</span>'
+        : '<span class="fw-badge miss">' + esc(tr.fwMissing) + ' :' + cfg.port + '</span>';
+
+      container.innerHTML =
+        '<div style="display:flex;flex-direction:column;gap:14px;max-width:780px">' +
+          '<div class="card">' +
+            '<div class="card-title"><span>' + esc(tr.secTitle) + '</span></div>' +
+            '<div class="setting-row">' +
+              '<div><div class="setting-label">' + esc(tr.pinEnable) + '</div><div class="setting-desc">' + esc(tr.pinEnableDesc) + '</div></div>' +
+              '<div class="switch ' + (cfg.pin_enabled ? "on" : "") + '" id="sw-pin"></div>' +
+            '</div>' +
+            '<div class="setting-row">' +
+              '<div><div class="setting-label">' + esc(tr.pinCodeLbl) + '</div></div>' +
+              '<div style="display:flex;gap:6px;align-items:center">' +
+                '<input class="text-input" id="in-pin" type="text" maxlength="8" value="' + esc(cfg.pin_code) + '"/>' +
+                '<button class="mini-btn" id="btn-rand-pin" type="button">' + esc(tr.randomBtn) + '</button>' +
+                '<button class="mini-btn primary" id="btn-save-pin" type="button">' + esc(tr.saveBtn) + '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="setting-row">' +
+              '<div><div class="setting-label">' + esc(tr.notifyLbl) + '</div><div class="setting-desc">' + esc(tr.notifyDesc) + '</div></div>' +
+              '<div class="switch ' + (cfg.notify_new_viewer ? "on" : "") + '" id="sw-notify"></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="card">' +
+            '<div class="card-title"><span>' + esc(tr.netTitle) + '</span></div>' +
+            '<div class="setting-row">' +
+              '<div><div class="setting-label">' + esc(tr.portLbl) + '</div><div class="setting-desc">' + esc(tr.portDesc) + '</div></div>' +
+              '<div style="display:flex;gap:6px;align-items:center">' +
+                '<input class="text-input" id="in-port" type="number" min="1024" max="65535" value="' + cfg.port + '"/>' +
+                '<button class="mini-btn primary" id="btn-save-port" type="button">' + esc(tr.saveBtn) + '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="setting-row">' +
+              '<div><div class="setting-label">' + esc(tr.fwLbl) + ' ' + fwBadge + '</div><div class="setting-desc">' + esc(tr.fwDesc) + '</div></div>' +
+              '<div style="display:flex;gap:6px;align-items:center">' +
+                '<button class="mini-btn primary" id="btn-fw-add" type="button">' + esc(tr.fwAddBtn) + '</button>' +
+                (snapshot.firewallOk ? '<button class="mini-btn danger" id="btn-fw-del" type="button">' + esc(tr.fwDelBtn) + '</button>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="setting-row">' +
+              '<div><div class="setting-label">' + esc(tr.autoStreamLbl) + '</div><div class="setting-desc">' + esc(tr.autoStreamDesc) + '</div></div>' +
+              '<div class="switch ' + (cfg.auto_start_stream ? "on" : "") + '" id="sw-autostream"></div>' +
+            '</div>' +
+            '<div class="setting-row">' +
+              '<div><div class="setting-label">' + esc(tr.autostartLbl) + '</div><div class="setting-desc">' + esc(tr.autostartDesc) + '</div></div>' +
+              '<div class="switch ' + (snapshot.autostart ? "on" : "") + '" id="sw-autostart"></div>' +
+            '</div>' +
+            '<div class="setting-row">' +
+              '<div><div class="setting-label">' + esc(tr.closeTrayLbl) + '</div><div class="setting-desc">' + esc(tr.closeTrayDesc) + '</div></div>' +
+              '<div class="switch ' + (cfg.close_to_tray ? "on" : "") + '" id="sw-tray"></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      document.getElementById("sw-pin").addEventListener("click", () => {
+        send({ type: "set_pin", enabled: !cfg.pin_enabled, pin: document.getElementById("in-pin").value });
+      });
+      document.getElementById("btn-rand-pin").addEventListener("click", () => send({ type: "regenerate_pin" }));
+      document.getElementById("btn-save-pin").addEventListener("click", () => {
+        send({ type: "set_pin", enabled: cfg.pin_enabled, pin: document.getElementById("in-pin").value });
+      });
+      document.getElementById("sw-notify").addEventListener("click", () => send({ type: "set_notify_viewer", enabled: !cfg.notify_new_viewer }));
+      document.getElementById("btn-save-port").addEventListener("click", () => {
+        send({ type: "set_port", port: Number(document.getElementById("in-port").value) || 8088 });
+      });
+      document.getElementById("btn-fw-add").addEventListener("click", () => send({ type: "apply_firewall" }));
+      const fwDel = document.getElementById("btn-fw-del");
+      if (fwDel) {
+        fwDel.addEventListener("click", () => send({ type: "remove_firewall" }));
+      }
+      document.getElementById("sw-autostream").addEventListener("click", () => send({ type: "set_auto_start_stream", enabled: !cfg.auto_start_stream }));
+      document.getElementById("sw-autostart").addEventListener("click", () => send({ type: "set_autostart", enabled: !snapshot.autostart }));
+      document.getElementById("sw-tray").addEventListener("click", () => send({ type: "set_close_to_tray", enabled: !cfg.close_to_tray }));
+    }
+
+    function renderMain() {
+      if (!snapshot) return;
+      const container = document.getElementById("content");
+      const scrollTop = container.scrollTop;
+      if (currentView === "stream") renderStreamView(container);
+      else renderSettingsView(container);
+      container.scrollTop = scrollTop;
+    }
+
+    window.__renderSnapshot = function (next) {
+      snapshot = next;
+      updateChrome();
+      const activeTag = document.activeElement ? document.activeElement.tagName : "";
+      if (currentView === "settings") {
+        if (!settingsDraftInit || activeTag !== "INPUT") {
+          settingsDraftInit = true;
+          renderMain();
+        }
+      } else if (activeTag === "SELECT") {
+        const img = document.getElementById("live-preview-img");
+        if (img && snapshot.previewDataUrl) {
+          img.src = snapshot.previewDataUrl;
+        }
+      } else {
+        renderMain();
+      }
+    };
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentView = btn.getAttribute("data-view");
+        settingsDraftInit = false;
+        if (currentView === "settings") {
+          send({ type: "refresh_firewall" });
+        }
+        updateChrome();
+        renderMain();
+      });
+    });
+
+    document.getElementById("btn-stream").addEventListener("click", () => send({ type: "toggle_stream" }));
+    document.getElementById("btn-pause").addEventListener("click", () => send({ type: "toggle_pause" }));
+    document.getElementById("btn-blank").addEventListener("click", () => send({ type: "toggle_blank" }));
+    document.getElementById("lang-pl").addEventListener("click", () => send({ type: "set_lang", lang: "pl" }));
+    document.getElementById("lang-en").addEventListener("click", () => send({ type: "set_lang", lang: "en" }));
+    document.getElementById("btn-tray").addEventListener("click", () => send({ type: "minimize_to_tray" }));
+    document.getElementById("btn-dismiss-toast").addEventListener("click", () => send({ type: "dismiss_toast" }));
+
+    send({ type: "ready" });
+  </script>
+</body>
+</html>
